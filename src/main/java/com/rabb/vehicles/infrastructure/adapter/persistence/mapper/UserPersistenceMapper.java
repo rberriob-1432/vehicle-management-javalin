@@ -46,4 +46,14 @@ public final class UserPersistenceMapper {
 
     return fromEntityToModel(fromResultSetToEntity(resultSet));
   }
+  public static UserEntity fromModelToEntity(UserModel user) {
+    return new UserEntity(
+            user.getId().value(),
+            user.getName().value(),
+            user.getEmail().value(),
+            user.getPassword().value(),
+            user.getRole().name(),
+            user.getStatus().name()
+    );
+  }
 }

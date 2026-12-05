@@ -1,12 +1,31 @@
+
 package com.rabb.vehicles;
 
-import com.rabb.vehicles.application.service.*;
+import com.rabb.vehicles.application.service.CreateUserService;
+import com.rabb.vehicles.application.service.CreateVehiculoService;
+import com.rabb.vehicles.application.service.DeleteUserService;
+import com.rabb.vehicles.application.service.DeleteVehiculoService;
+import com.rabb.vehicles.application.service.GetAllUsersService;
+import com.rabb.vehicles.application.service.GetAllVehiculosService;
+import com.rabb.vehicles.application.service.GetUserByIdService;
+import com.rabb.vehicles.application.service.GetVehiculoByPlacaService;
+import com.rabb.vehicles.application.service.LoginService;
+import com.rabb.vehicles.application.service.UpdateVehiculoService;
+import com.rabb.vehicles.application.service.mapper.UpdateUserService;
+
 import com.rabb.vehicles.infrastructure.adapter.persistence.config.MySQLDataSourceFactory;
 import com.rabb.vehicles.infrastructure.adapter.persistence.repository.UserRepositoryMySQL;
 import com.rabb.vehicles.infrastructure.adapter.persistence.repository.VehiculoRepositoryMySQL;
+
 import com.rabb.vehicles.infrastructure.entrypoint.rest.advice.GlobalExceptionHandler;
-import com.rabb.vehicles.infrastructure.entrypoint.rest.controller.*;
-import com.rabb.vehicles.infrastructure.security.*;
+import com.rabb.vehicles.infrastructure.entrypoint.rest.controller.AuthRestController;
+import com.rabb.vehicles.infrastructure.entrypoint.rest.controller.HealthRestController;
+import com.rabb.vehicles.infrastructure.entrypoint.rest.controller.UserRestController;
+import com.rabb.vehicles.infrastructure.entrypoint.rest.controller.VehiculoRestController;
+
+import com.rabb.vehicles.infrastructure.security.JwtAuthenticationFilter;
+import com.rabb.vehicles.infrastructure.security.JwtProperties;
+import com.rabb.vehicles.infrastructure.security.JwtTokenService;
 
 import io.javalin.Javalin;
 import io.javalin.openapi.plugin.OpenApiPlugin;
@@ -33,10 +52,9 @@ public final class Main {
         DataSource dataSource =
                 MySQLDataSourceFactory.createFromEnvironment();
 
-        // Verificar conexión antes de iniciar la API
         verifyDatabaseConnection(dataSource);
 
-        // Seguridad
+        // Seguridad JWT
         JwtTokenService jwtTokenService =
                 new JwtTokenService(new JwtProperties(jwtSecret, 900));
 
@@ -49,49 +67,93 @@ public final class Main {
 
         Validator validator = validatorFactory.getValidator();
 
-        // Adaptadores de persistencia MySQL
+        // Adaptadores de persistencia
         VehiculoRepositoryMySQL vehiculoRepository =
                 new VehiculoRepositoryMySQL(dataSource);
 
         UserRepositoryMySQL userRepository =
                 new UserRepositoryMySQL(dataSource);
 
-        // Servicios de vehículos
-        CreateVehiculoService createService =
+        // ==========================================
+        // SERVICIOS DE VEHÍCULOS
+        // ==========================================
+
+        CreateVehiculoService createVehiculoService =
                 new CreateVehiculoService(
                         vehiculoRepository,
                         vehiculoRepository,
                         validator
                 );
 
-        UpdateVehiculoService updateService =
+        UpdateVehiculoService updateVehiculoService =
                 new UpdateVehiculoService(
                         vehiculoRepository,
                         vehiculoRepository,
                         validator
                 );
 
-        DeleteVehiculoService deleteService =
+        DeleteVehiculoService deleteVehiculoService =
                 new DeleteVehiculoService(
                         vehiculoRepository,
                         vehiculoRepository,
                         validator
                 );
 
-        GetVehiculoByPlacaService getByPlacaService =
+        GetVehiculoByPlacaService getVehiculoByPlacaService =
                 new GetVehiculoByPlacaService(
                         vehiculoRepository,
                         validator
                 );
 
-        GetAllVehiculosService getAllService =
+        GetAllVehiculosService getAllVehiculosService =
                 new GetAllVehiculosService(vehiculoRepository);
 
-        // Servicio de autenticación
+        // ==========================================
+        // SERVICIOS DE USUARIOS
+        // ==========================================
+
+        CreateUserService createUserService =
+                new CreateUserService(
+                        userRepository,
+                        userRepository,
+                        validator
+                );
+
+        GetAllUsersService getAllUsersService =
+                new GetAllUsersService(userRepository);
+
+        GetUserByIdService getUserByIdService =
+                new GetUserByIdService(
+                        userRepository,
+                        validator
+                );
+
+        UpdateUserService updateUserService =
+                new UpdateUserService(
+                        userRepository,
+                        userRepository,
+                        userRepository,
+                        validator
+                );
+
+        DeleteUserService deleteUserService =
+                new DeleteUserService(
+                        userRepository,
+                        userRepository,
+                        validator
+                );
+
+        // ==========================================
+        // AUTENTICACIÓN
+        // ==========================================
+
         LoginService loginService =
                 new LoginService(userRepository, validator);
 
-        // Controladores
+        // ==========================================
+        // CONTROLADORES
+        // ==========================================
+
         HealthRestController healthController =
                 new HealthRestController(
                         "Vehicle Management",
@@ -100,11 +162,11 @@ public final class Main {
 
         VehiculoRestController vehiculoController =
                 new VehiculoRestController(
-                        createService,
-                        updateService,
-                        deleteService,
-                        getByPlacaService,
-                        getAllService
+                        createVehiculoService,
+                        updateVehiculoService,
+                        deleteVehiculoService,
+                        getVehiculoByPlacaService,
+                        getAllVehiculosService
                 );
 
         AuthRestController authController =
@@ -113,28 +175,43 @@ public final class Main {
                         jwtTokenService
                 );
 
-        // Servidor HTTP
+        UserRestController userController =
+                new UserRestController(
+                        createUserService,
+                        getAllUsersService,
+                        getUserByIdService,
+                        updateUserService,
+                        deleteUserService
+                );
+
+        // ==========================================
+        // SERVIDOR HTTP
+        // ==========================================
+
         Javalin app = Javalin.create(config -> {
 
-            // Documentación OpenAPI
+            // OpenAPI
             config.registerPlugin(new OpenApiPlugin(openapi -> {
                 openapi.withDefinitionConfiguration((version, builder) -> {
                     builder.withBearerAuth("BearerAuth");
                 });
             }));
 
-            // Interfaz Swagger UI
+            // Swagger
             config.registerPlugin(new SwaggerPlugin());
 
-            // Manejo global de excepciones
+            // Excepciones globales
             GlobalExceptionHandler.register(config);
 
-            // Controladores
+            // Rutas públicas
             healthController.register(config);
             authController.register(config);
-            vehiculoController.register(config);
 
-            // Seguridad JWT
+            // Rutas de negocio
+            vehiculoController.register(config);
+            userController.register(config);
+
+            // Seguridad
             jwtFilter.register(config);
         });
 

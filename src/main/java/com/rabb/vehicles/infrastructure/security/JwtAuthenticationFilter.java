@@ -1,4 +1,3 @@
-
 package com.rabb.vehicles.infrastructure.security;
 
 import com.rabb.vehicles.domain.enums.UserRole;
@@ -13,7 +12,12 @@ import io.jsonwebtoken.JwtException;
 public final class JwtAuthenticationFilter {
 
   private static final String BEARER_PREFIX = "Bearer ";
-  private static final String VEHICULOS_PATH = "/api/v1/vehiculos";
+
+  private static final String VEHICULOS_PATH =
+          "/api/v1/vehiculos";
+
+  private static final String USERS_PATH =
+          "/api/v1/users";
 
   private final JwtTokenService jwtTokenService;
 
@@ -27,13 +31,20 @@ public final class JwtAuthenticationFilter {
 
       String path = ctx.path();
 
-      // Las demás rutas son públicas.
-      if (!path.equals(VEHICULOS_PATH)
-              && !path.startsWith(VEHICULOS_PATH + "/")) {
+      boolean isVehiculosRoute =
+              path.equals(VEHICULOS_PATH)
+                      || path.startsWith(VEHICULOS_PATH + "/");
+
+      boolean isUsersRoute =
+              path.equals(USERS_PATH)
+                      || path.startsWith(USERS_PATH + "/");
+
+      // Las rutas no protegidas permanecen públicas.
+      if (!isVehiculosRoute && !isUsersRoute) {
         return;
       }
 
-      // Obtener token.
+      // Obtener token
       String authorization = ctx.header("Authorization");
 
       if (authorization == null
@@ -45,7 +56,7 @@ public final class JwtAuthenticationFilter {
               BEARER_PREFIX.length()
       );
 
-      // Validar token.
+      // Validar token
       JwtPrincipal principal;
 
       try {
@@ -56,16 +67,27 @@ public final class JwtAuthenticationFilter {
         throw new UnauthorizedResponse();
       }
 
-      // Consultar permisos.
-      boolean isAdmin = principal.role() == UserRole.ADMIN;
-      boolean isReadOperation =
-              "GET".equals(ctx.method().name());
+      boolean isAdmin =
+              principal.role() == UserRole.ADMIN;
 
-      // USER solamente puede consultar.
-      if (!isAdmin && !isReadOperation) {
+      // Los usuarios son exclusivos de ADMIN.
+      if (isUsersRoute && !isAdmin) {
         throw new ForbiddenResponse();
       }
 
+      // Para vehículos, los roles no administrativos
+      // solamente pueden realizar operaciones GET.
+      if (isVehiculosRoute && !isAdmin) {
+
+        boolean isReadOperation =
+                "GET".equals(ctx.method().name());
+
+        if (!isReadOperation) {
+          throw new ForbiddenResponse();
+        }
+      }
+
+      // Guardar principal autenticado en el contexto.
       ctx.attribute("jwtPrincipal", principal);
     });
   }
