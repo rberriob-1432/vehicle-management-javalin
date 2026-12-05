@@ -1,4 +1,3 @@
-
 package com.rabb.vehicles;
 
 import com.rabb.vehicles.application.service.*;
@@ -10,6 +9,9 @@ import com.rabb.vehicles.infrastructure.entrypoint.rest.controller.*;
 import com.rabb.vehicles.infrastructure.security.*;
 
 import io.javalin.Javalin;
+import io.javalin.openapi.plugin.OpenApiPlugin;
+import io.javalin.openapi.plugin.swagger.SwaggerPlugin;
+
 import jakarta.validation.Validation;
 import jakarta.validation.Validator;
 
@@ -28,7 +30,8 @@ public final class Main {
         String jwtSecret = requiredEnv("JWT_SECRET");
 
         // Base de datos
-        DataSource dataSource = MySQLDataSourceFactory.createFromEnvironment();
+        DataSource dataSource =
+                MySQLDataSourceFactory.createFromEnvironment();
 
         // Verificar conexión antes de iniciar la API
         verifyDatabaseConnection(dataSource);
@@ -41,7 +44,9 @@ public final class Main {
                 new JwtAuthenticationFilter(jwtTokenService);
 
         // Validación
-        var validatorFactory = Validation.buildDefaultValidatorFactory();
+        var validatorFactory =
+                Validation.buildDefaultValidatorFactory();
+
         Validator validator = validatorFactory.getValidator();
 
         // Adaptadores de persistencia MySQL
@@ -88,7 +93,10 @@ public final class Main {
 
         // Controladores
         HealthRestController healthController =
-                new HealthRestController("Vehicle Management", "1.0.0");
+                new HealthRestController(
+                        "Vehicle Management",
+                        "1.0.0"
+                );
 
         VehiculoRestController vehiculoController =
                 new VehiculoRestController(
@@ -100,24 +108,57 @@ public final class Main {
                 );
 
         AuthRestController authController =
-                new AuthRestController(loginService, jwtTokenService);
+                new AuthRestController(
+                        loginService,
+                        jwtTokenService
+                );
 
         // Servidor HTTP
         Javalin app = Javalin.create(config -> {
+
+            // Documentación OpenAPI
+            config.registerPlugin(new OpenApiPlugin(openapi -> {
+                openapi.withDefinitionConfiguration((version, builder) -> {
+                    builder.withBearerAuth("BearerAuth");
+                });
+            }));
+
+            // Interfaz Swagger UI
+            config.registerPlugin(new SwaggerPlugin());
+
+            // Manejo global de excepciones
             GlobalExceptionHandler.register(config);
+
+            // Controladores
             healthController.register(config);
             authController.register(config);
             vehiculoController.register(config);
+
+            // Seguridad JWT
             jwtFilter.register(config);
         });
 
         app.start(8000);
 
-        System.out.println("Vehicle Management API iniciada en http://localhost:8000");
-        System.out.println("Base de datos MySQL conectada correctamente.");
+        System.out.println(
+                "Vehicle Management API iniciada en http://localhost:8000"
+        );
+
+        System.out.println(
+                "Swagger UI: http://localhost:8000/swagger"
+        );
+
+        System.out.println(
+                "OpenAPI JSON: http://localhost:8000/openapi"
+        );
+
+        System.out.println(
+                "Base de datos MySQL conectada correctamente."
+        );
     }
 
     private static String requiredEnv(String name) {
+
         String value = System.getenv(name);
 
         if (value == null || value.isBlank()) {
@@ -130,6 +171,7 @@ public final class Main {
     }
 
     private static void verifyDatabaseConnection(DataSource dataSource) {
+
         try (Connection connection = dataSource.getConnection()) {
 
             if (!connection.isValid(5)) {
@@ -138,9 +180,12 @@ public final class Main {
                 );
             }
 
-            System.out.println("Conexión con MySQL establecida correctamente.");
+            System.out.println(
+                    "Conexión con MySQL establecida correctamente."
+            );
 
         } catch (SQLException exception) {
+
             throw new IllegalStateException(
                     "No fue posible conectar con la base de datos MySQL.",
                     exception
