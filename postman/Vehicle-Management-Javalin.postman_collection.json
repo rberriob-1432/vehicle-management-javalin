@@ -1,0 +1,566 @@
+{
+  "info": {
+    "_postman_id": "0d44bef4-721e-449f-84d2-af762b914ebd",
+    "name": "Vehicle Management API - Javalin",
+    "description": "Colección para probar la API Vehicle Management desplegada en Render. Flujo recomendado: Health -> Auth/Login -> Vehículos (Create -> Get all / Get by placa -> Update -> Delete). Configura las variables del entorno antes de ejecutar Login. El DTO de creación y actualización fue construido a partir de los records REST del repositorio.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "item": [
+    {
+      "name": "Health",
+      "item": [
+        {
+          "name": "Consultar estado de la API",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/health",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "health"
+              ]
+            },
+            "description": "Endpoint público. Devuelve status, applicationName y applicationVersion."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "",
+                  "pm.test(\"HTTP 200 - API disponible\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "const data = pm.response.json();",
+                  "pm.test(\"Estado de salud UP\", function () {",
+                  "    pm.expect(data.status).to.eql(\"UP\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Auth",
+      "item": [
+        {
+          "name": "Login - Obtener JWT",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/auth/login",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "auth",
+                "login"
+              ]
+            },
+            "description": "Introduce email y password en las variables del entorno. Guarda accessToken automáticamente en {{accessToken}}.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{email}}\",\n  \"password\": \"{{password}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "",
+                  "pm.test(\"HTTP 200 - Login exitoso\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "const data = pm.response.json();",
+                  "pm.test(\"La respuesta contiene accessToken\", function () {",
+                  "    pm.expect(data).to.have.property(\"accessToken\");",
+                  "    pm.expect(data.accessToken).to.be.a(\"string\").and.not.empty;",
+                  "});",
+                  "if (data.accessToken) {",
+                  "    pm.collectionVariables.set(\"accessToken\", data.accessToken);",
+                  "    pm.collectionVariables.set(\"tokenType\", data.tokenType || \"Bearer\");",
+                  "    pm.collectionVariables.set(\"expiresIn\", data.expiresIn);",
+                  "}"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Vehículos",
+      "description": "Operaciones CRUD protegidas con Bearer Token. Ejecuta Login primero.",
+      "auth": {
+        "type": "bearer",
+        "bearer": [
+          {
+            "key": "token",
+            "value": "{{accessToken}}",
+            "type": "string"
+          }
+        ]
+      },
+      "item": [
+        {
+          "name": "Crear vehículo",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/vehiculos",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "vehiculos"
+              ]
+            },
+            "description": "Crea un vehículo. La placa se toma de {{placaNueva}} y se guarda como {{placaVehiculo}} al recibir la respuesta.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"placa\": \"{{placaNueva}}\",\n  \"marca\": \"Toyota\",\n  \"modelo\": \"Corolla\",\n  \"version\": \"SE-G\",\n  \"color\": \"Gris\",\n  \"numPuestos\": 5,\n  \"numPuertas\": 4,\n  \"combustible\": \"GASOLINA\",\n  \"kilometros\": 15000,\n  \"cilindraje\": 1800,\n  \"categoria\": \"AUTOMOVIL\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "",
+                  "pm.test(\"HTTP 201 - Vehiculo creado\", function () {",
+                  "    pm.response.to.have.status(201);",
+                  "});",
+                  "const data = pm.response.json();",
+                  "if (data.placa) {",
+                  "    pm.collectionVariables.set(\"placaVehiculo\", data.placa);",
+                  "}",
+                  "pm.test(\"La respuesta incluye la placa\", function () {",
+                  "    pm.expect(data).to.have.property(\"placa\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Listar todos los vehículos",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/vehiculos",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "vehiculos"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "",
+                  "pm.test(\"HTTP 200 - Consulta exitosa\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Consultar vehículo por placa",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/vehiculos/{{placaVehiculo}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "vehiculos",
+                "{{placaVehiculo}}"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "",
+                  "pm.test(\"HTTP 200 - Consulta exitosa\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Actualizar vehículo por placa",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/vehiculos/{{placaVehiculo}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "vehiculos",
+                "{{placaVehiculo}}"
+              ]
+            },
+            "description": "Actualiza todos los campos editables. La placa se mantiene en la ruta.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"marca\": \"Toyota\",\n  \"modelo\": \"Corolla\",\n  \"version\": \"XEI\",\n  \"color\": \"Negro\",\n  \"numPuestos\": 5,\n  \"numPuertas\": 4,\n  \"combustible\": \"GASOLINA\",\n  \"kilometros\": 18000,\n  \"cilindraje\": 1800,\n  \"categoria\": \"AUTOMOVIL\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "",
+                  "pm.test(\"Respuesta HTTP exitosa\", function () {",
+                  "    pm.expect(pm.response.code).to.be.oneOf([200, 204]);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Eliminar vehículo por placa",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/vehiculos/{{placaVehiculo}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "vehiculos",
+                "{{placaVehiculo}}"
+              ]
+            },
+            "description": "El endpoint responde 204 No Content."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "",
+                  "pm.test(\"HTTP 204 - Vehiculo eliminado\", function () {",
+                  "    pm.response.to.have.status(204);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Errores controlados",
+      "description": "Pruebas negativas para verificar que la API responde con errores 4xx controlados y no con errores 5xx.",
+      "item": [
+        {
+          "name": "Acceso sin JWT",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/vehiculos",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "vehiculos"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 401/403 - Acceso rechazado sin token\", function () { pm.expect(pm.response.code).to.be.oneOf([401, 403]); });",
+                  "pm.test(\"No debe producir error interno\", function () { pm.expect(pm.response.code).to.be.below(500); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Login con credenciales incorrectas",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/auth/login",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "auth",
+                "login"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"credenciales.incorrectas@example.com\",\n  \"password\": \"clave_incorrecta\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 401 - Credenciales rechazadas\", function () { pm.response.to.have.status(401); });",
+                  "pm.test(\"No debe producir error interno\", function () { pm.expect(pm.response.code).to.be.below(500); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Crear vehículo con datos inválidos",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/vehiculos",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "vehiculos"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"placa\": \"X\",\n  \"marca\": \"\",\n  \"modelo\": \"\",\n  \"version\": \"\",\n  \"color\": \"\",\n  \"numPuestos\": -1,\n  \"numPuertas\": -1,\n  \"combustible\": \"INVALIDO\",\n  \"kilometros\": -10,\n  \"cilindraje\": 0,\n  \"categoria\": \"INVALIDA\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 400 - Validación de datos\", function () { pm.response.to.have.status(400); });",
+                  "pm.test(\"No debe producir error interno\", function () { pm.expect(pm.response.code).to.be.below(500); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Consultar vehículo inexistente",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/vehiculos/{{placaInexistente}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "vehiculos",
+                "{{placaInexistente}}"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 404 - Vehículo no encontrado\", function () { pm.response.to.have.status(404); });",
+                  "pm.test(\"No debe producir error interno\", function () { pm.expect(pm.response.code).to.be.below(500); });"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "event": [
+    {
+      "listen": "prerequest",
+      "script": {
+        "type": "text/javascript",
+        "exec": [
+          "pm.request.headers.upsert({ key: 'Accept', value: 'application/json' });"
+        ]
+      }
+    }
+  ],
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "https://vehicle-management-javalin.onrender.com",
+      "type": "string"
+    },
+    {
+      "key": "email",
+      "value": "admin2@vehiclemanagement.local",
+      "type": "string"
+    },
+    {
+      "key": "password",
+      "value": "1234567890",
+      "type": "string"
+    },
+    {
+      "key": "accessToken",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "tokenType",
+      "value": "Bearer",
+      "type": "string"
+    },
+    {
+      "key": "expiresIn",
+      "value": "900",
+      "type": "string"
+    },
+    {
+      "key": "placaNueva",
+      "value": "ABC123",
+      "type": "string"
+    },
+    {
+      "key": "placaVehiculo",
+      "value": "ABC123",
+      "type": "string"
+    },
+    {
+      "key": "placaInexistente",
+      "value": "ZZZ999",
+      "type": "string"
+    }
+  ]
+}

@@ -1,4 +1,3 @@
-
 package com.rabb.vehicles.infrastructure.entrypoint.rest.mapper;
 
 import com.rabb.vehicles.domain.model.UserModel;
@@ -17,7 +16,7 @@ public final class UserRestMapper {
     private UserRestMapper() {
     }
 
-    public static UserRestResponse toResponse(UserModel user) {
+    public static UserRestResponse toResponse(final UserModel user) {
         return new UserRestResponse(
                 user.getId().value(),
                 user.getName().value(),
@@ -28,31 +27,43 @@ public final class UserRestMapper {
     }
 
     public static List<UserRestResponse> toResponseList(
-            List<UserModel> users) {
+            final List<UserModel> users
+    ) {
         return users.stream()
                 .map(UserRestMapper::toResponse)
                 .toList();
     }
 
     public static CreateUserCommand toCreateCommand(
-            CreateUserRestRequest request) {
-        throw new UnsupportedOperationException("Pendiente de implementar");
+            final CreateUserRestRequest request
+    ) {
+        return new CreateUserCommand(
+                request.name(),
+                request.email(),
+                request.password(),
+                request.role()
+        );
     }
 
-    public static GetUserByIdQuery toGetByIdQuery(String id) {
-
-        throw new UnsupportedOperationException("Pendiente de implementar");
+    public static GetUserByIdQuery toGetByIdQuery(final String id) {
+        return new GetUserByIdQuery(id);
     }
 
     public static UpdateUserCommand toUpdateCommand(
-            String id,
-            UpdateUserRestRequest request) {
-
-        throw new UnsupportedOperationException("Pendiente de implementar");
+            final String id,
+            final UpdateUserRestRequest request
+    ) {
+        return new UpdateUserCommand(
+                id,
+                request.name(),
+                request.email(),
+                null,
+                request.role(),
+                request.status()
+        );
     }
 
-    public static DeleteUserCommand toDeleteCommand(String id) {
-
-        throw new UnsupportedOperationException("Pendiente de implementar");
+    public static DeleteUserCommand toDeleteCommand(final String id) {
+        return new DeleteUserCommand(id);
     }
 }

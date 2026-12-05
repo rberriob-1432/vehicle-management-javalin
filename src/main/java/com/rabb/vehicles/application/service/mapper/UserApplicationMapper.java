@@ -18,19 +18,25 @@ import java.util.Objects;
 @UtilityClass
 public class UserApplicationMapper {
 
-    public UserModel fromCreateCommandToModel(final CreateUserCommand command) {
+    public UserModel fromCreateCommandToModel(
+            final CreateUserCommand command,
+            final String id
+    ) {
         return UserModel.create(
-                new UserId(command.id()),
+                new UserId(id),
                 new UserName(command.name()),
                 new UserEmail(command.email()),
                 UserPassword.fromPlainText(command.password()),
-                UserRole.fromString(command.role()));
+                UserRole.fromString(command.role())
+        );
     }
 
     public UserModel fromUpdateCommandToModel(
-            final UpdateUserCommand command, final UserPassword currentPassword) {
-
-        final UserPassword passwordToUse = resolvePassword(command.password(), currentPassword);
+            final UpdateUserCommand command,
+            final UserPassword currentPassword
+    ) {
+        final UserPassword passwordToUse =
+                resolvePassword(command.password(), currentPassword);
 
         return new UserModel(
                 new UserId(command.id()),
@@ -38,22 +44,30 @@ public class UserApplicationMapper {
                 new UserEmail(command.email()),
                 passwordToUse,
                 UserRole.fromString(command.role()),
-                UserStatus.fromString(command.status()));
+                UserStatus.fromString(command.status())
+        );
     }
 
-    public UserId fromGetUserByIdQueryToUserId(final GetUserByIdQuery query) {
+    public UserId fromGetUserByIdQueryToUserId(
+            final GetUserByIdQuery query
+    ) {
         return new UserId(query.id());
     }
 
-    public UserId fromDeleteCommandToUserId(final DeleteUserCommand command) {
+    public UserId fromDeleteCommandToUserId(
+            final DeleteUserCommand command
+    ) {
         return new UserId(command.id());
     }
 
     private UserPassword resolvePassword(
-            final String newPlainPassword, final UserPassword currentPassword) {
+            final String newPlainPassword,
+            final UserPassword currentPassword
+    ) {
         if (Objects.isNull(newPlainPassword) || newPlainPassword.isBlank()) {
             return currentPassword;
         }
+
         return UserPassword.fromPlainText(newPlainPassword);
     }
 }

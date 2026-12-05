@@ -17,6 +17,7 @@ import jakarta.validation.Validator;
 import lombok.RequiredArgsConstructor;
 
 import java.util.Set;
+import java.util.UUID;
 
 @RequiredArgsConstructor
 public class CreateUserService implements CreateUserUseCase {
@@ -32,8 +33,13 @@ public class CreateUserService implements CreateUserUseCase {
         final UserEmail email = new UserEmail(command.email());
         ensureEmailIsNotTaken(email);
 
+        final String userId = UUID.randomUUID().toString();
+
         final UserModel userToSave =
-                UserApplicationMapper.fromCreateCommandToModel(command);
+                UserApplicationMapper.fromCreateCommandToModel(
+                        command,
+                        userId
+                );
 
         return saveUserPort.save(userToSave);
     }
